@@ -1,14 +1,16 @@
-image:
-  weights_path: "data/models/image/weights/best.pt"
-  conf: 0.25
-  iou: 0.45
+﻿image:
+  # TEMP for validation — uses a tiny pretrained detector
+  weights_path: "yolo11n.pt"
+  conf: 0.10
+  iou: 0.5
   max_det: 200
-  device: "cpu"   # or "0" for first GPU
+  device: "cpu"        # set "0" if you have CUDA
   save_vis: false
   vis_dir: "data/reports/det_vis"
   labels_map_path: "configs/labels.yaml"
-  limit: 150         # number of images to include in manifest (remove or set null for all)
-  sample: "head"     # "head" or "random"
+  # manifest sampling
+  limit: 150           # set null or remove to run all images
+  sample: "head"       # or "random"
   random_seed: 42
 
 tabular:
@@ -18,10 +20,9 @@ tabular:
   city_column: "City"
   area_column: "Area_Sqft"
   boolean_like: ["Has_Electrical", "Has_Plumbing", "Has_Ceiling"]
-  drop_na_thresh: 0.95   # drop cols with >95% NA
+  drop_na_thresh: 0.95
 
 quantity:
-  # Typical per-item dimensions (feet) used to estimate coverage from counts if needed
   default_dims_ft:
     door: {width: 3.0, height: 7.0}
     window: {width: 4.0, height: 4.0}
@@ -29,7 +30,6 @@ quantity:
   coverage:
     paint_sqft_per_litre: 120.0
     tile_sqft_per_box: 16.0
-  # Fallbacks if tabular area is missing
   fallback_area_sqft: 120.0
 
 cost:
@@ -46,16 +46,11 @@ cost:
   tax_pct: 0.18
 
 calibration:
-  method: "scale"    # ["scale"]
-  factor: 1.07       # Multiply final total by this (post-tax) for contingency
+  method: "scale"
+  factor: 1.07
 
 report:
   currency: "₹"
   project_name: "Abhisha Interio — Room Cost Estimator"
   owner: "Shivay Constructions"
   show_top_items: 15
-
-image:
-  weights_path: "yolo11n.pt"
-  conf: 0.10
-  iou: 0.5
