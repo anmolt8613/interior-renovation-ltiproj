@@ -1,0 +1,63 @@
+stages:
+  m1_tabular_preprocess:
+    cmd: python src/m1_preprocess_tabular.py
+    deps:
+      - src/m1_preprocess_tabular.py
+      - params.yaml
+      - data/raw/tabular.csv
+    outs:
+      - data/interim/tabular_clean.parquet
+
+  m1_image_manifest:
+    cmd: python src/m1_preprocess_images.py
+    deps:
+      - src/m1_preprocess_images.py
+      - params.yaml
+      - data/raw/images
+    outs:
+      - data/interim/images_manifest.csv
+
+  m1_image_infer:
+    cmd: python src/m1_infer_image_features.py
+    deps:
+      - src/m1_infer_image_features.py
+      - params.yaml
+      - data/interim/images_manifest.csv
+      - data/models/image/weights/best.pt
+      - configs/labels.yaml
+    outs:
+      - data/features/image_detections.jsonl
+
+  m2_quantity_estimation:
+    cmd: python src/m2_quantity_estimation.py
+    deps:
+      - src/m2_quantity_estimation.py
+      - params.yaml
+      - data/features/image_detections.jsonl
+      - data/interim/tabular_clean.parquet
+      - configs/labels.yaml
+    outs:
+      - data/features/quantities.parquet
+
+  m3_cost_mapping:
+    cmd: python src/m3_cost_mapping.py
+    deps:
+      - src/m3_cost_mapping.py
+      - params.yaml
+      - data/raw/city_cost_indices.csv
+    outs:
+      - data/features/cost_map.parquet
+
+  m4_fusion_report:
+    cmd: python src/m4_fusion_calibration_reporting.py
+    deps:
+      - src/m4_fusion_calibration_reporting.py
+      - params.yaml
+      - data/features/quantities.parquet
+      - data/features/cost_map.parquet
+    outs:
+      - data/reports/breakdown.csv
+      - data/reports/report.html
+      - data/reports/metrics.json
+    metrics:
+      - data/reports/metrics.json

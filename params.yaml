@@ -1,0 +1,53 @@
+image:
+  weights_path: "data/models/image/weights/best.pt"
+  conf: 0.25
+  iou: 0.45
+  max_det: 200
+  device: "cpu"   # or "0" for first GPU
+  save_vis: false
+  vis_dir: "data/reports/det_vis"
+  labels_map_path: "configs/labels.yaml"
+
+tabular:
+  raw_path: "data/raw/tabular.csv"
+  clean_path: "data/interim/tabular_clean.parquet"
+  id_column: "image_id"
+  city_column: "City"
+  area_column: "Area_Sqft"
+  boolean_like: ["Has_Electrical", "Has_Plumbing", "Has_Ceiling"]
+  drop_na_thresh: 0.95   # drop cols with >95% NA
+
+quantity:
+  # Typical per-item dimensions (feet) used to estimate coverage from counts if needed
+  default_dims_ft:
+    door: {width: 3.0, height: 7.0}
+    window: {width: 4.0, height: 4.0}
+    wardrobe: {width: 6.0, height: 7.0}
+  coverage:
+    paint_sqft_per_litre: 120.0
+    tile_sqft_per_box: 16.0
+  # Fallbacks if tabular area is missing
+  fallback_area_sqft: 120.0
+
+cost:
+  city_indices_path: "data/raw/city_cost_indices.csv"
+  chosen_city: "Lucknow"
+  base_rates:
+    painting_material_per_litre: 350.0
+    painting_labor_per_sqft: 12.0
+    tiling_material_per_sqft: 60.0
+    tiling_labor_per_sqft: 35.0
+    electrical_point_material: 450.0
+    electrical_point_labor: 250.0
+    furniture_unit_avg: 12000.0
+  tax_pct: 0.18
+
+calibration:
+  method: "scale"    # ["scale"]
+  factor: 1.07       # Multiply final total by this (post-tax) for contingency
+
+report:
+  currency: "₹"
+  project_name: "Abhisha Interio — Room Cost Estimator"
+  owner: "Shivay Constructions"
+  show_top_items: 15
