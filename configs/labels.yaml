@@ -28,3 +28,21 @@ switchboard:
 light:
   category: "electrical_point"
   unit: "count"
+chair:
+  category: "furniture"
+  unit: "count"
+couch:
+  category: "furniture"
+  unit: "count"
+dining table:
+  category: "furniture"
+  unit: "count"
+tv:
+  category: "furniture"
+  unit: "count"
+bed:
+  category: "furniture"
+  unit: "count"
+potted plant:
+  category: "furniture"
+  unit: "count"
