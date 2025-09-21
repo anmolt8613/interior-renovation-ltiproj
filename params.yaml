@@ -54,3 +54,8 @@ report:
   project_name: "Abhisha Interio — Room Cost Estimator"
   owner: "Shivay Constructions"
   show_top_items: 15
+
+image:
+  weights_path: "yolo11n.pt"
+  conf: 0.10
+  iou: 0.5
