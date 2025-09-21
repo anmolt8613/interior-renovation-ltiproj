@@ -7,6 +7,9 @@ image:
   save_vis: false
   vis_dir: "data/reports/det_vis"
   labels_map_path: "configs/labels.yaml"
+  limit: 150         # number of images to include in manifest (remove or set null for all)
+  sample: "head"     # "head" or "random"
+  random_seed: 42
 
 tabular:
   raw_path: "data/raw/tabular.csv"
