@@ -1,0 +1,18 @@
+# Core
+pandas==2.2.2
+numpy==1.26.4
+pyyaml==6.0.1
+joblib==1.4.2
+tqdm==4.66.4
+
+# Imaging / ML (install ultralytics only where you will run inference)
+opencv-python==4.10.0.84
+Pillow==10.3.0
+
+# Optional: YOLO for detection (install where needed)
+ultralytics==8.3.199
+
+# Reporting
+jinja2==3.1.4
+markdown-it-py==3.0.0
+plotly==5.23.0

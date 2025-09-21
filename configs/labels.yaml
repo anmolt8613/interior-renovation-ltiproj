@@ -1,0 +1,30 @@
+# Map YOLO class names to cost categories + units.
+# You can edit freely to match your model classes.
+# "unit" can be: count | sqft | rft (running feet)
+door:
+  category: "woodwork"
+  unit: "count"
+window:
+  category: "fenestration"
+  unit: "count"
+sofa:
+  category: "furniture"
+  unit: "count"
+chair:
+  category: "furniture"
+  unit: "count"
+table:
+  category: "furniture"
+  unit: "count"
+bed:
+  category: "furniture"
+  unit: "count"
+wardrobe:
+  category: "furniture"
+  unit: "count"
+switchboard:
+  category: "electrical_point"
+  unit: "count"
+light:
+  category: "electrical_point"
+  unit: "count"
