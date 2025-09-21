@@ -58,6 +58,5 @@ stages:
     outs:
       - data/reports/breakdown.csv
       - data/reports/report.html
-      - data/reports/metrics.json
     metrics:
-      - data/reports/metrics.json
+
