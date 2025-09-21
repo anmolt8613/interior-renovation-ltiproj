@@ -1,4 +1,4 @@
-stages:
+﻿stages:
   m1_tabular_preprocess:
     cmd: python src/m1_preprocess_tabular.py
     deps:
@@ -59,4 +59,4 @@ stages:
       - data/reports/breakdown.csv
       - data/reports/report.html
     metrics:
-
+      - data/reports/metrics.json
