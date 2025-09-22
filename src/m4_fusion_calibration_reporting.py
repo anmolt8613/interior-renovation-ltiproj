@@ -1,4 +1,4 @@
-import json
+﻿import json
 import pandas as pd
 from jinja2 import Template
 from utils.io import load_params
@@ -23,11 +23,11 @@ REPORT_TMPL = """
   <p class="muted">Owner: {{ owner }}</p>
 
   <h2>Summary</h2>
-  <p>Total (pre-tax): {{ currency }}{{ total_pre_tax:,.0f }}</p>
-  <p>GST/Tax ({{ tax_pct*100 }}%): {{ currency }}{{ tax_amt:,.0f }}</p>
-  <p>Grand Total (post-tax): <b>{{ currency }}{{ total_post_tax:,.0f }}</b></p>
+  <p>Total (pre-tax): {{ currency }}{{ "{:,.0f}".format(total_pre_tax) }}</p>
+  <p>GST/Tax ({{ (tax_pct*100)|round(0) }}%): {{ currency }}{{ "{:,.0f}".format(tax_amt) }}</p>
+  <p>Grand Total (post-tax): <b>{{ currency }}{{ "{:,.0f}".format(total_post_tax) }}</b></p>
   {% if calibration_applied %}
-  <p>Calibrated (x{{ calibration_factor }}): <b>{{ currency }}{{ total_calibrated:,.0f }}</b></p>
+  <p>Calibrated (x{{ calibration_factor }}): <b>{{ currency }}{{ "{:,.0f}".format(total_calibrated) }}</b></p>
   {% endif %}
 
   <h2>Breakdown</h2>
@@ -53,6 +53,9 @@ REPORT_TMPL = """
         <td><b>{{ currency }}{{ "{:,.0f}".format(r.total) }}</b></td>
       </tr>
       {% endfor %}
+      {% if rows|length == 0 %}
+      <tr><td colspan="6" class="muted">No line items yet. Ensure quantities & cost map are generated.</td></tr>
+      {% endif %}
     </tbody>
   </table>
 
@@ -76,30 +79,53 @@ def main():
     rows = []
 
     # Painting
-    if "paint_litres_est" in qty.columns:
-        litres = qty["paint_litres_est"].sum()
-        mat = litres * cost_map.get("painting_material_per_litre", 0.0)
-        lab = qty["paintable_area_sqft"].sum() * cost_map.get("painting_labor_per_sqft", 0.0)
+    if "paint_litres_est" in qty.columns and "paintable_area_sqft" in qty.columns:
+        litres = float(qty["paint_litres_est"].sum())
+        mat = litres * float(cost_map.get("painting_material_per_litre", 0.0))
+        lab = float(qty["paintable_area_sqft"].sum()) * float(cost_map.get("painting_labor_per_sqft", 0.0))
         rows.append(dict(item="Painting", qty=litres, unit="litres", material_cost=mat, labor_cost=lab, total=mat+lab))
+
+    # Flooring (tiling)
+    if "flooring_area_sqft" in qty.columns:
+        flr = float(qty["flooring_area_sqft"].sum())
+        if flr > 0:
+            mat = flr * float(cost_map.get("tiling_material_per_sqft", 0.0))
+            lab = flr * float(cost_map.get("tiling_labor_per_sqft", 0.0))
+            rows.append(dict(item="Flooring (tiling)", qty=flr, unit="sqft", material_cost=mat, labor_cost=lab, total=mat+lab))
+
+    # Ceiling finish
+    if "ceiling_area_sqft" in qty.columns:
+        ceil = float(qty["ceiling_area_sqft"].sum())
+        if ceil > 0:
+            mat = ceil * float(cost_map.get("ceiling_material_per_sqft", 0.0))
+            lab = ceil * float(cost_map.get("ceiling_labor_per_sqft", 0.0))
+            rows.append(dict(item="Ceiling Finish", qty=ceil, unit="sqft", material_cost=mat, labor_cost=lab, total=mat+lab))
 
     # Electrical points
     if "electrical_points" in qty.columns:
-        points = qty["electrical_points"].sum()
-        mat = points * cost_map.get("electrical_point_material", 0.0)
-        lab = points * cost_map.get("electrical_point_labor", 0.0)
-        rows.append(dict(item="Electrical Points", qty=points, unit="points", material_cost=mat, labor_cost=lab, total=mat+lab))
+        points = float(qty["electrical_points"].sum())
+        if points > 0:
+            mat = points * float(cost_map.get("electrical_point_material", 0.0))
+            lab = points * float(cost_map.get("electrical_point_labor", 0.0))
+            rows.append(dict(item="Electrical Points", qty=points, unit="points", material_cost=mat, labor_cost=lab, total=mat+lab))
 
-    # Furniture (avg unit)
+    # Plumbing points
+    if "plumbing_points" in qty.columns:
+        ppts = float(qty["plumbing_points"].sum())
+        if ppts > 0:
+            mat = ppts * float(cost_map.get("plumbing_point_material", 0.0))
+            lab = ppts * float(cost_map.get("plumbing_point_labor", 0.0))
+            rows.append(dict(item="Plumbing Points", qty=ppts, unit="points", material_cost=mat, labor_cost=lab, total=mat+lab))
+
+    # Furniture (if ever present later)
     if "furniture_count" in qty.columns:
-        cnt = qty["furniture_count"].sum()
-        mat = cnt * cost_map.get("furniture_unit_avg", 0.0)
-        lab = 0.0
-        rows.append(dict(item="Furniture (avg unit)", qty=cnt, unit="units", material_cost=mat, labor_cost=lab, total=mat+lab))
-
-    # You can add more rows here (tiling, ceiling, plumbing etc.) once quantities are modeled.
+        cnt = float(qty["furniture_count"].sum())
+        if cnt > 0:
+            mat = cnt * float(cost_map.get("furniture_unit_avg", 0.0))
+            lab = 0.0
+            rows.append(dict(item="Furniture (avg unit)", qty=cnt, unit="units", material_cost=mat, labor_cost=lab, total=mat+lab))
 
     df = pd.DataFrame(rows)
-
     total_pre_tax = float(df["total"].sum()) if not df.empty else 0.0
     tax_amt = total_pre_tax * float(tax_pct)
     total_post_tax = total_pre_tax + tax_amt
@@ -110,10 +136,8 @@ def main():
         total_calibrated = total_post_tax * cal_factor
         calibration_applied = True
 
-    # Save breakdown CSV
     df.to_csv("data/reports/breakdown.csv", index=False)
 
-    # Save metrics JSON (for DVC tracking)
     metrics = {
         "total_pre_tax": total_pre_tax,
         "tax_pct": tax_pct,
@@ -126,7 +150,6 @@ def main():
     with open("data/reports/metrics.json", "w", encoding="utf-8") as f:
         json.dump(metrics, f, indent=2)
 
-    # Render HTML report
     html = Template(REPORT_TMPL).render(
         project_name=P["report"]["project_name"],
         owner=P["report"]["owner"],

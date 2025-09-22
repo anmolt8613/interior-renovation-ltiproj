@@ -1,4 +1,4 @@
-import pandas as pd
+﻿import pandas as pd
 from utils.io import load_params
 
 def main():
@@ -19,18 +19,28 @@ def main():
     labor_max = float(row["Labor_Day_Rate_Max"])
     labor_avg = (labor_min + labor_max) / 2.0
 
-    # Build normalized unit costs
     cost_map = {
         "painting_material_per_litre": base["painting_material_per_litre"] * mpi,
         "painting_labor_per_sqft": base["painting_labor_per_sqft"] * city_mult,
+
         "tiling_material_per_sqft": base["tiling_material_per_sqft"] * mpi,
         "tiling_labor_per_sqft": base["tiling_labor_per_sqft"] * city_mult,
+
+        "ceiling_material_per_sqft": base["ceiling_material_per_sqft"] * mpi,
+        "ceiling_labor_per_sqft": base["ceiling_labor_per_sqft"] * city_mult,
+
         "electrical_point_material": base["electrical_point_material"] * mpi,
         "electrical_point_labor": base["electrical_point_labor"] * city_mult,
+
+        "plumbing_point_material": base["plumbing_point_material"] * mpi,
+        "plumbing_point_labor": base["plumbing_point_labor"] * city_mult,
+
         "furniture_unit_avg": base["furniture_unit_avg"] * mpi * city_mult,
         "labor_day_rate_avg": labor_avg
     }
-    df = pd.DataFrame([{"key": k, "unit_rate": v, "City": city}] for k, v in cost_map.items())
+
+    rows = [{"key": k, "unit_rate": v, "City": city} for k, v in cost_map.items()]
+    df = pd.DataFrame(rows)
     out_path = "data/features/cost_map.parquet"
     df.to_parquet(out_path, index=False)
     print(f"Saved cost map for {city} to {out_path}")

@@ -1,16 +1,14 @@
 ﻿image:
-  # TEMP for validation — uses a tiny pretrained detector
   weights_path: "yolo11n.pt"
   conf: 0.10
   iou: 0.5
   max_det: 200
-  device: "cpu"        # set "0" if you have CUDA
+  device: "cpu"
   save_vis: false
   vis_dir: "data/reports/det_vis"
   labels_map_path: "configs/labels.yaml"
-  # manifest sampling
-  limit: 150           # set null or remove to run all images
-  sample: "head"       # or "random"
+  limit: 150
+  sample: "head"
   random_seed: 42
 
 tabular:
@@ -31,6 +29,17 @@ quantity:
     paint_sqft_per_litre: 120.0
     tile_sqft_per_box: 16.0
   fallback_area_sqft: 120.0
+  heuristics:
+    electrical:
+      baseline_points: 4
+      points_per_100_sqft: 3.0
+    plumbing:
+      baseline_points: 2
+      points_per_100_sqft: 1.5
+    flooring:
+      use_area: true
+    ceiling:
+      use_area_if_has_ceiling: true
 
 cost:
   city_indices_path: "data/raw/city_cost_indices.csv"
@@ -40,8 +49,12 @@ cost:
     painting_labor_per_sqft: 12.0
     tiling_material_per_sqft: 60.0
     tiling_labor_per_sqft: 35.0
+    ceiling_material_per_sqft: 90.0
+    ceiling_labor_per_sqft: 40.0
     electrical_point_material: 450.0
     electrical_point_labor: 250.0
+    plumbing_point_material: 1500.0
+    plumbing_point_labor: 600.0
     furniture_unit_avg: 12000.0
   tax_pct: 0.18
 
