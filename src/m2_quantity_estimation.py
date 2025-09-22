@@ -1,4 +1,4 @@
-import math
+﻿import math
 import pandas as pd
 from collections import defaultdict
 from utils.io import load_params, read_jsonl
@@ -9,58 +9,63 @@ def main():
     area_col = P["tabular"]["area_column"]
     dims = P["quantity"]["default_dims_ft"]
     coverage = P["quantity"]["coverage"]
-    fallback_area = P["quantity"]["fallback_area_sqft"]
+    fallback_area = float(P["quantity"]["fallback_area_sqft"])
 
-    # Read tabular for area per image
+    # Tabular is the source of truth for which rows we output
     tab = pd.read_parquet(P["tabular"]["clean_path"])[[id_col, area_col]].drop_duplicates()
-    area_map = dict(zip(tab[id_col], tab[area_col]))
+    tab[area_col] = tab[area_col].fillna(fallback_area)
 
-    # Aggregate detections per image_id/category/unit
-    agg = defaultdict(lambda: defaultdict(float))  # image_id -> metric -> value
+    # Optional detections
+    agg = defaultdict(lambda: defaultdict(float))
     det_path = "data/features/image_detections.jsonl"
-    for det in read_jsonl(det_path):
-        img = det["image_id"]
-        cat = det["category"]
-        unit = det["unit"]
-        # Count items
-        if unit == "count":
-            agg[img][f"{cat}_count"] += 1.0
-        elif unit == "sqft":
-            # If you have models that yield box area in pixels and you know pixel->sqft, convert here.
-            # For now, we'll approximate sqft using typical dims if available for this class name.
-            cls = det["class"]
-            d = dims.get(cls, {"width": 3.0, "height": 3.0})
-            agg[img][f"{cat}_sqft"] += float(d["width"]) * float(d["height"])
-        elif unit == "rft":
-            agg[img][f"{cat}_rft"] += 3.0  # placeholder/fallback
-        else:
-            agg[img][f"{cat}_count"] += 1.0
+    try:
+        for det in read_jsonl(det_path):
+            img = det.get("image_id")
+            cat = det.get("category", "other")
+            unit = det.get("unit", "count")
+            cls  = det.get("class", "")
 
-        # Electrical points (class-based convenience)
-        if cat == "electrical_point":
-            agg[img]["electrical_points"] += 1.0
+            if unit == "count":
+                agg[img][f"{cat}_count"] += 1.0
+            elif unit == "sqft":
+                d = dims.get(cls, {"width": 3.0, "height": 3.0})
+                agg[img][f"{cat}_sqft"] += float(d["width"]) * float(d["height"])
+            elif unit == "rft":
+                agg[img][f"{cat}_rft"] += 3.0
+            else:
+                agg[img][f"{cat}_count"] += 1.0
 
-    # Paintable area approximations: 2.6x area for wall_surface (4 walls + buffer), naive
+            if cat == "electrical_point":
+                agg[img]["electrical_points"] += 1.0
+            if cat in ("furniture",) or cls in {"sofa","chair","table","bed","wardrobe"}:
+                agg[img]["furniture_count"] += 1.0
+    except FileNotFoundError:
+        pass
+
     rows = []
-    for img, metrics in agg.items():
-        area = float(area_map.get(img, fallback_area))
-        wall_sqft = 2.6 * math.sqrt(area) * 4.0  # naive; replace with better geometry if available
-        paintable = max(area * 2.5, wall_sqft)   # pick the larger naive estimate
-        litres = paintable / coverage["paint_sqft_per_litre"]
+    for _, r in tab.iterrows():
+        img_id = r[id_col]
+        area = float(r[area_col]) if pd.notna(r[area_col]) else fallback_area
+
+        # naive paintable estimate
+        wall_sqft = 2.6 * (area ** 0.5) * 4.0
+        paintable = max(area * 2.5, wall_sqft)
+        litres = paintable / float(coverage["paint_sqft_per_litre"])
+
         metrics_out = {
-            "image_id": img,
+            "image_id": img_id,
             "room_area_sqft": area,
             "paintable_area_sqft": paintable,
             "paint_litres_est": litres,
-            "electrical_points": metrics.get("electrical_points", 0.0),
-            "furniture_count": metrics.get("furniture_count", 0.0)  # if you map multiple classes to furniture_count
+            "electrical_points": agg[img_id].get("electrical_points", 0.0),
+            "furniture_count": agg[img_id].get("furniture_count", 0.0),
         }
-        # merge all metrics
-        for k, v in metrics.items():
+        for k, v in agg[img_id].items():
             metrics_out[k] = v
+
         rows.append(metrics_out)
 
-    df = pd.DataFrame(rows).fillna(0.0)
+    df = pd.DataFrame(rows)
     out_path = "data/features/quantities.parquet"
     df.to_parquet(out_path, index=False)
     print(f"Wrote quantities to {out_path} with {len(df)} rows")

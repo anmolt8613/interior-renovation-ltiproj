@@ -8,6 +8,7 @@
     outs:
       - data/interim/tabular_clean.parquet
 
+  # Image stages stay in the project but are not linked to the tabular flow.
   m1_image_manifest:
     cmd: python src/m1_preprocess_images.py
     deps:
@@ -28,14 +29,13 @@
     outs:
       - data/features/image_detections.jsonl
 
+  # M2 (tabular-only): no dependency on image detections.
   m2_quantity_estimation:
     cmd: python src/m2_quantity_estimation.py
     deps:
       - src/m2_quantity_estimation.py
       - params.yaml
-      - data/features/image_detections.jsonl
       - data/interim/tabular_clean.parquet
-      - configs/labels.yaml
     outs:
       - data/features/quantities.parquet
 
