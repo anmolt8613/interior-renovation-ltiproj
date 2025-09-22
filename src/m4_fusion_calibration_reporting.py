@@ -76,57 +76,102 @@ def main():
     cost = pd.read_parquet("data/features/cost_map.parquet")
     cost_map = dict(zip(cost["key"], cost["unit_rate"]))
 
-    rows = []
+    # ---------- per-room line items ----------
+    per_room_rows = []
+    def add_line(image_id, item, qty_val, unit, mat, lab):
+        per_room_rows.append({
+            "image_id": image_id,
+            "item": item,
+            "qty": float(qty_val),
+            "unit": unit,
+            "material_cost": float(mat),
+            "labor_cost": float(lab),
+            "total": float(mat + lab),
+        })
 
-    # Painting
-    if "paint_litres_est" in qty.columns and "paintable_area_sqft" in qty.columns:
-        litres = float(qty["paint_litres_est"].sum())
-        mat = litres * float(cost_map.get("painting_material_per_litre", 0.0))
-        lab = float(qty["paintable_area_sqft"].sum()) * float(cost_map.get("painting_labor_per_sqft", 0.0))
-        rows.append(dict(item="Painting", qty=litres, unit="litres", material_cost=mat, labor_cost=lab, total=mat+lab))
-
-    # Flooring (tiling)
-    if "flooring_area_sqft" in qty.columns:
-        flr = float(qty["flooring_area_sqft"].sum())
+    for _, q in qty.iterrows():
+        img = q.get("image_id")
+        # Painting
+        litres = float(q.get("paint_litres_est", 0.0))
+        paintable = float(q.get("paintable_area_sqft", 0.0))
+        if litres > 0:
+            mat = litres * float(cost_map.get("painting_material_per_litre", 0.0))
+            lab = paintable * float(cost_map.get("painting_labor_per_sqft", 0.0))
+            add_line(img, "Painting", litres, "litres", mat, lab)
+        # Flooring
+        flr = float(q.get("flooring_area_sqft", 0.0))
         if flr > 0:
             mat = flr * float(cost_map.get("tiling_material_per_sqft", 0.0))
             lab = flr * float(cost_map.get("tiling_labor_per_sqft", 0.0))
-            rows.append(dict(item="Flooring (tiling)", qty=flr, unit="sqft", material_cost=mat, labor_cost=lab, total=mat+lab))
-
-    # Ceiling finish
-    if "ceiling_area_sqft" in qty.columns:
-        ceil = float(qty["ceiling_area_sqft"].sum())
+            add_line(img, "Flooring (tiling)", flr, "sqft", mat, lab)
+        # Ceiling
+        ceil = float(q.get("ceiling_area_sqft", 0.0))
         if ceil > 0:
             mat = ceil * float(cost_map.get("ceiling_material_per_sqft", 0.0))
             lab = ceil * float(cost_map.get("ceiling_labor_per_sqft", 0.0))
-            rows.append(dict(item="Ceiling Finish", qty=ceil, unit="sqft", material_cost=mat, labor_cost=lab, total=mat+lab))
-
-    # Electrical points
-    if "electrical_points" in qty.columns:
-        points = float(qty["electrical_points"].sum())
-        if points > 0:
-            mat = points * float(cost_map.get("electrical_point_material", 0.0))
-            lab = points * float(cost_map.get("electrical_point_labor", 0.0))
-            rows.append(dict(item="Electrical Points", qty=points, unit="points", material_cost=mat, labor_cost=lab, total=mat+lab))
-
-    # Plumbing points
-    if "plumbing_points" in qty.columns:
-        ppts = float(qty["plumbing_points"].sum())
+            add_line(img, "Ceiling Finish", ceil, "sqft", mat, lab)
+        # Electrical
+        epts = float(q.get("electrical_points", 0.0))
+        if epts > 0:
+            mat = epts * float(cost_map.get("electrical_point_material", 0.0))
+            lab = epts * float(cost_map.get("electrical_point_labor", 0.0))
+            add_line(img, "Electrical Points", epts, "points", mat, lab)
+        # Plumbing
+        ppts = float(q.get("plumbing_points", 0.0))
         if ppts > 0:
             mat = ppts * float(cost_map.get("plumbing_point_material", 0.0))
             lab = ppts * float(cost_map.get("plumbing_point_labor", 0.0))
-            rows.append(dict(item="Plumbing Points", qty=ppts, unit="points", material_cost=mat, labor_cost=lab, total=mat+lab))
-
-    # Furniture (if ever present later)
-    if "furniture_count" in qty.columns:
-        cnt = float(qty["furniture_count"].sum())
-        if cnt > 0:
-            mat = cnt * float(cost_map.get("furniture_unit_avg", 0.0))
+            add_line(img, "Plumbing Points", ppts, "points", mat, lab)
+        # Furniture (future)
+        fcnt = float(q.get("furniture_count", 0.0))
+        if fcnt > 0:
+            mat = fcnt * float(cost_map.get("furniture_unit_avg", 0.0))
             lab = 0.0
-            rows.append(dict(item="Furniture (avg unit)", qty=cnt, unit="units", material_cost=mat, labor_cost=lab, total=mat+lab))
+            add_line(img, "Furniture (avg unit)", fcnt, "units", mat, lab)
 
-    df = pd.DataFrame(rows)
-    total_pre_tax = float(df["total"].sum()) if not df.empty else 0.0
+    df_room_lines = pd.DataFrame(per_room_rows)
+    if not df_room_lines.empty:
+        df_room_totals = (df_room_lines
+                          .groupby("image_id", as_index=False)[["material_cost","labor_cost","total"]]
+                          .sum())
+        df_room_totals["pre_tax_total"] = df_room_totals["total"]
+        df_room_totals["tax_amt"] = df_room_totals["pre_tax_total"] * float(tax_pct)
+        df_room_totals["post_tax_total"] = df_room_totals["pre_tax_total"] + df_room_totals["tax_amt"]
+
+        calibration_applied = (cal_method == "scale" and cal_factor and cal_factor != 1.0)
+        if calibration_applied:
+            df_room_totals["calibrated_total"] = df_room_totals["post_tax_total"] * cal_factor
+
+        df_room_lines.to_csv("data/reports/breakdown_per_room.csv", index=False)
+        df_room_totals.to_csv("data/reports/breakdown_per_room_totals.csv", index=False)
+    else:
+        # empty placeholders if nothing
+        pd.DataFrame(columns=["image_id","item","qty","unit","material_cost","labor_cost","total"])\
+          .to_csv("data/reports/breakdown_per_room.csv", index=False)
+        pd.DataFrame(columns=["image_id","material_cost","labor_cost","total",
+                              "pre_tax_total","tax_amt","post_tax_total","calibrated_total"])\
+          .to_csv("data/reports/breakdown_per_room_totals.csv", index=False)
+
+    # ---------- global summary (existing) ----------
+    rows = []
+    if not df_room_lines.empty:
+        # aggregate from per-room lines to keep one source of truth
+        df = df_room_lines.copy()
+        for item in df["item"].unique():
+            sub = df[df["item"] == item]
+            rows.append(dict(
+                item=item,
+                qty=sub["qty"].sum(),
+                unit=sub["unit"].iloc[0],
+                material_cost=sub["material_cost"].sum(),
+                labor_cost=sub["labor_cost"].sum(),
+                total=sub["total"].sum()
+            ))
+        df_summary = pd.DataFrame(rows)
+    else:
+        df_summary = pd.DataFrame(columns=["item","qty","unit","material_cost","labor_cost","total"])
+
+    total_pre_tax = float(df_summary["total"].sum()) if not df_summary.empty else 0.0
     tax_amt = total_pre_tax * float(tax_pct)
     total_post_tax = total_pre_tax + tax_amt
 
@@ -136,7 +181,7 @@ def main():
         total_calibrated = total_post_tax * cal_factor
         calibration_applied = True
 
-    df.to_csv("data/reports/breakdown.csv", index=False)
+    df_summary.to_csv("data/reports/breakdown.csv", index=False)
 
     metrics = {
         "total_pre_tax": total_pre_tax,
@@ -167,7 +212,7 @@ def main():
     with open("data/reports/report.html", "w", encoding="utf-8") as f:
         f.write(html)
 
-    print("Wrote report to data/reports/report.html and metrics to data/reports/metrics.json")
+    print("Wrote report, summary CSV, per-room CSVs, and metrics.")
 
 if __name__ == "__main__":
     main()

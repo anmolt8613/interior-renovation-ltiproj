@@ -55,8 +55,8 @@
       - params.yaml
       - data/features/quantities.parquet
       - data/features/cost_map.parquet
-    outs:
-      - data/reports/breakdown.csv
-      - data/reports/report.html
+      - data/reports/breakdown_per_room.csv
+      - data/reports/breakdown_per_room_totals.csv
     metrics:
       - data/reports/metrics.json
+
