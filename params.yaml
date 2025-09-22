@@ -31,8 +31,8 @@ quantity:
   fallback_area_sqft: 120.0
   heuristics:
     electrical:
-      baseline_points: 4
-      points_per_100_sqft: 3.0
+      baseline_points: 2
+      points_per_100_sqft: 2.0
     plumbing:
       baseline_points: 2
       points_per_100_sqft: 1.5
@@ -64,6 +64,6 @@ calibration:
 
 report:
   currency: "₹"
-  project_name: "Abhisha Interio — Room Cost Estimator"
+  project_name: "Abhisha Interio - Room Cost Estimator"
   owner: "Shivay Constructions"
   show_top_items: 15

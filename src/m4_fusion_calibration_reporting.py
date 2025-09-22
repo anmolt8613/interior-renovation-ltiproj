@@ -66,13 +66,15 @@ REPORT_TMPL = """
 
 def main():
     P = load_params()
+    ensure_dir("data/reports")  # <- make sure output dir exists
+
     currency = P["report"]["currency"]
     city = P["cost"]["chosen_city"]
     tax_pct = P["cost"]["tax_pct"]
     cal_method = P["calibration"]["method"]
     cal_factor = float(P["calibration"]["factor"])
 
-    ensure_dir("data/reports")\n    qty = pd.read_parquet("data/features/quantities.parquet")
+    qty = pd.read_parquet("data/features/quantities.parquet")
     cost = pd.read_parquet("data/features/cost_map.parquet")
     cost_map = dict(zip(cost["key"], cost["unit_rate"]))
 
@@ -138,24 +140,22 @@ def main():
         df_room_totals["tax_amt"] = df_room_totals["pre_tax_total"] * float(tax_pct)
         df_room_totals["post_tax_total"] = df_room_totals["pre_tax_total"] + df_room_totals["tax_amt"]
 
-        calibration_applied = (cal_method == "scale" and cal_factor and cal_factor != 1.0)
-        if calibration_applied:
+        calibration_applied_room = (cal_method == "scale" and cal_factor and cal_factor != 1.0)
+        if calibration_applied_room:
             df_room_totals["calibrated_total"] = df_room_totals["post_tax_total"] * cal_factor
 
         df_room_lines.to_csv("data/reports/breakdown_per_room.csv", index=False)
         df_room_totals.to_csv("data/reports/breakdown_per_room_totals.csv", index=False)
     else:
-        # empty placeholders if nothing
         pd.DataFrame(columns=["image_id","item","qty","unit","material_cost","labor_cost","total"])\
           .to_csv("data/reports/breakdown_per_room.csv", index=False)
         pd.DataFrame(columns=["image_id","material_cost","labor_cost","total",
                               "pre_tax_total","tax_amt","post_tax_total","calibrated_total"])\
           .to_csv("data/reports/breakdown_per_room_totals.csv", index=False)
 
-    # ---------- global summary (existing) ----------
+    # ---------- global summary ----------
     rows = []
     if not df_room_lines.empty:
-        # aggregate from per-room lines to keep one source of truth
         df = df_room_lines.copy()
         for item in df["item"].unique():
             sub = df[df["item"] == item]
@@ -216,5 +216,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
-
