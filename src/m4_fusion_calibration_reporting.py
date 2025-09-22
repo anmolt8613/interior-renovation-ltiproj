@@ -1,7 +1,7 @@
 ﻿import json
 import pandas as pd
 from jinja2 import Template
-from utils.io import load_params
+from utils.io import load_params, ensure_dir
 
 REPORT_TMPL = """
 <!DOCTYPE html>
@@ -72,7 +72,7 @@ def main():
     cal_method = P["calibration"]["method"]
     cal_factor = float(P["calibration"]["factor"])
 
-    qty = pd.read_parquet("data/features/quantities.parquet")
+    ensure_dir("data/reports")\n    qty = pd.read_parquet("data/features/quantities.parquet")
     cost = pd.read_parquet("data/features/cost_map.parquet")
     cost_map = dict(zip(cost["key"], cost["unit_rate"]))
 
@@ -216,3 +216,5 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
