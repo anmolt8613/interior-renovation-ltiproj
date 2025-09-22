@@ -1,0 +1,143 @@
+schema: '2.0'
+stages:
+  m1_tabular_preprocess:
+    cmd: python src/m1_preprocess_tabular.py
+    deps:
+    - path: data/raw/tabular.csv
+      hash: md5
+      md5: 943c3f9e3b0d8d6e4fe8bcbed13814eb
+      size: 138
+    - path: params.yaml
+      hash: md5
+      md5: d6fbd64482ced2acba12e1fb0299cd17
+      size: 1657
+    - path: src/m1_preprocess_tabular.py
+      hash: md5
+      md5: a162b4cb7b910dbc5a1d69452c09f86f
+      size: 1289
+    outs:
+    - path: data/interim/tabular_clean.parquet
+      hash: md5
+      md5: 14fd1953c21c1f32f70451b907c38c4d
+      size: 4077
+  m1_image_manifest:
+    cmd: python src/m1_preprocess_images.py
+    deps:
+    - path: data/raw/images
+      hash: md5
+      md5: d33ff333a7c295a532d9139bbbb2db55.dir
+      size: 967861125
+      nfiles: 44422
+    - path: params.yaml
+      hash: md5
+      md5: 3e0398d58e8a1b704480bf515da55593
+      size: 1467
+    - path: src/m1_preprocess_images.py
+      hash: md5
+      md5: d6038f22fd19c648af545e5758897f15
+      size: 1237
+    outs:
+    - path: data/interim/images_manifest.csv
+      hash: md5
+      md5: ae65494c2508fb369a544a85f1422759
+      size: 14790
+  m3_cost_mapping:
+    cmd: python src/m3_cost_mapping.py
+    deps:
+    - path: data/raw/city_cost_indices.csv
+      hash: md5
+      md5: 7ab76cd33e2d1a373262fe00bb72059b
+      size: 157
+    - path: params.yaml
+      hash: md5
+      md5: d6fbd64482ced2acba12e1fb0299cd17
+      size: 1657
+    - path: src/m3_cost_mapping.py
+      hash: md5
+      md5: 40621cab3e78d47ffa64de667c98d388
+      size: 1895
+    outs:
+    - path: data/features/cost_map.parquet
+      hash: md5
+      md5: 415dc55f897c871a1c64624e6166d186
+      size: 2716
+  m1_image_infer:
+    cmd: python src/m1_infer_image_features.py
+    deps:
+    - path: configs/labels.yaml
+      hash: md5
+      md5: c75e8ba7c7656d340d4fcfa565b4b497
+      size: 598
+    - path: data/interim/images_manifest.csv
+      hash: md5
+      md5: ae65494c2508fb369a544a85f1422759
+      size: 14790
+    - path: data/models/image/weights/best.pt
+      hash: md5
+      md5: 6d8d808b48151321539e9dcf6d663fe7
+      size: 11029442
+    - path: params.yaml
+      hash: md5
+      md5: b31d64f61965ab4f2c3b2fbdd836543d
+      size: 1665
+    - path: src/m1_infer_image_features.py
+      hash: md5
+      md5: 1cacd4287dc024b0eb2b5924fc3912a0
+      size: 2532
+    outs:
+    - path: data/features/image_detections.jsonl
+      hash: md5
+      md5: d41d8cd98f00b204e9800998ecf8427e
+      size: 0
+  m2_quantity_estimation:
+    cmd: python src/m2_quantity_estimation.py
+    deps:
+    - path: data/interim/tabular_clean.parquet
+      hash: md5
+      md5: 14fd1953c21c1f32f70451b907c38c4d
+      size: 4077
+    - path: params.yaml
+      hash: md5
+      md5: d6fbd64482ced2acba12e1fb0299cd17
+      size: 1657
+    - path: src/m2_quantity_estimation.py
+      hash: md5
+      md5: a66378e18e75b634b85c5b41e24af56b
+      size: 4264
+    outs:
+    - path: data/features/quantities.parquet
+      hash: md5
+      md5: 9b326627d0c99665232ce9c6d2b9a374
+      size: 7131
+  m4_fusion_report:
+    cmd: python src/m4_fusion_calibration_reporting.py
+    deps:
+    - path: data/features/cost_map.parquet
+      hash: md5
+      md5: 415dc55f897c871a1c64624e6166d186
+      size: 2716
+    - path: data/features/quantities.parquet
+      hash: md5
+      md5: 9b326627d0c99665232ce9c6d2b9a374
+      size: 7131
+    - path: data/reports/breakdown_per_room.csv
+      hash: md5
+      md5: e9e7353d24db271b7808250cfc186911
+      size: 576
+    - path: data/reports/breakdown_per_room_totals.csv
+      hash: md5
+      md5: 00d4c6285f04d5dd2c3ee32a3f391d87
+      size: 301
+    - path: params.yaml
+      hash: md5
+      md5: d6fbd64482ced2acba12e1fb0299cd17
+      size: 1657
+    - path: src/m4_fusion_calibration_reporting.py
+      hash: md5
+      md5: beb4e9c75ccf757a574f3f8f299420a0
+      size: 8472
+    outs:
+    - path: data/reports/metrics.json
+      hash: md5
+      md5: f0b69a111a3fd79382ff75956d2b7d81
+      size: 231
